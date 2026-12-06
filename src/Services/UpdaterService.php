@@ -34,6 +34,11 @@ final class UpdaterService
         $this->jsonFetcher = $jsonFetcher ?? fn(string $url): array => $this->fetchJson($url);
     }
 
+    private function updaterDisabledByEnvironment(): bool
+    {
+        return getenv('CYBOKRON_DISABLE_UPDATER') === '1';
+    }
+
     /**
      * @return array{enabled: bool, interval_minutes: int}
      */
@@ -41,6 +46,11 @@ final class UpdaterService
     {
         $raw = $this->settings->get(self::CONFIG_KEY, []);
         $config = $this->normalizeConfig($raw);
+        if ($this->updaterDisabledByEnvironment()) {
+            $config['enabled'] = false;
+            return $config;
+        }
+
         if ($raw === []) {
             $this->settings->set(self::CONFIG_KEY, $config);
         }
@@ -54,6 +64,9 @@ final class UpdaterService
     public function state(): array
     {
         $state = $this->normalizeState($this->settings->get(self::STATE_KEY, []));
+        if ($this->updaterDisabledByEnvironment()) {
+            return $state;
+        }
 
         if ($state['current_commit'] === '' || $state['current_branch'] === '' || $state['current_version'] === '') {
             $state = array_merge($state, $this->safeCurrentRepositoryState());
@@ -74,7 +87,7 @@ final class UpdaterService
 
     public function enqueueCheck(string $trigger = 'manual'): ?int
     {
-        if ($this->hasPendingJobs()) {
+        if ($this->updaterDisabledByEnvironment() || $this->hasPendingJobs()) {
             return null;
         }
 
@@ -86,7 +99,7 @@ final class UpdaterService
 
     public function enqueueApply(string $trigger = 'manual'): ?int
     {
-        if ($this->hasPendingJobs()) {
+        if ($this->updaterDisabledByEnvironment() || $this->hasPendingJobs()) {
             return null;
         }
 
@@ -127,6 +140,10 @@ final class UpdaterService
      */
     public function runCheck(): array
     {
+        if ($this->updaterDisabledByEnvironment()) {
+            return ['ok' => false, 'status' => 'disabled', 'state' => $this->state(), 'error' => 'updater_disabled'];
+        }
+
         $now = gmdate('c');
         $this->logger->info('updater.check.started', ['time' => $now]);
 
@@ -215,6 +232,10 @@ final class UpdaterService
      */
     public function runApply(): array
     {
+        if ($this->updaterDisabledByEnvironment()) {
+            return ['ok' => false, 'status' => 'disabled', 'state' => $this->state(), 'error' => 'updater_disabled', 'backup_path' => null];
+        }
+
         $now = gmdate('c');
         $this->logger->info('updater.apply.started', ['time' => $now]);
 
@@ -441,7 +462,7 @@ final class UpdaterService
      */
     private function latestRelease(string $owner, string $repo): array
     {
-        $url = sprintf('https://api.github.com/repos/%s/%s/releases/latest', rawurlencode($owner), rawurlencode($repo));
+        $url = sprintf('https://<scrubbed-url-domain>/repos/%25s/%25s/releases/latest', rawurlencode($owner), rawurlencode($repo));
 
         /** @var callable(string): array{ok: bool, status: int, body: array<string, mixed>, error: string|null} $fetcher */
         $fetcher = $this->jsonFetcher;
