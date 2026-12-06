@@ -1,14 +1,14 @@
 version: "3.9"
 
 services:
-
   app:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: backlink_checker_app
     env_file:
       - .env
     volumes:
-      - ./:/var/www/html
       - app_data:/var/www/html/data
       - app_storage:/var/www/html/storage
     restart: unless-stopped
@@ -23,34 +23,32 @@ services:
     expose:
       - "80"
     volumes:
-      - ./:/var/www/html
-      - app_storage:/var/www/html/storage
       - app_data:/var/www/html/data
+      - app_storage:/var/www/html/storage
     restart: unless-stopped
 
   worker:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: backlink_checker_worker
     command: ["php", "bin/worker.php"]
     env_file:
       - .env
     volumes:
-      - ./:/var/www/html
       - app_data:/var/www/html/data
       - app_storage:/var/www/html/storage
     restart: unless-stopped
 
   scheduler:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: backlink_checker_scheduler
-    command:
-      - "/bin/sh"
-      - "-lc"
-      - "while true; do php bin/scheduler.php; sleep 60; done"
+    command: ["/bin/sh", "-lc", "while true; do php bin/scheduler.php; sleep 60; done"]
     env_file:
       - .env
     volumes:
-      - ./:/var/www/html
       - app_data:/var/www/html/data
       - app_storage:/var/www/html/storage
     restart: unless-stopped
