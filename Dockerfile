@@ -1,7 +1,14 @@
 FROM php:8.4-fpm
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libzip-dev unzip zip \
+    && apt-get install -y --no-install-recommends \
+        libzip-dev \
+        libsqlite3-dev \
+        libicu-dev \
+        libcurl4-openssl-dev \
+        libxml2-dev \
+        unzip \
+        zip \
     && docker-php-ext-install pdo pdo_sqlite curl dom intl \
     && rm -rf /var/lib/apt/lists/*
 
